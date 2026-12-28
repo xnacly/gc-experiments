@@ -1,3 +1,6 @@
+/*
+ * Semispace copying garbage collector as described in Chapter 4
+ */
 #include "common/gc.h"
 #include "common/page.h"
 

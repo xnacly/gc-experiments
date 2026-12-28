@@ -1,0 +1,17 @@
+Garbage collection experiments
+==============================
+
+Building algorithms for garbage collection from "The Garbage Collection
+Handbook" in C and benchmarking them somewhat according to Chapter 6 "Comparing
+Garbage Collectors".
+
+Interactions
+------------
+
+Run benchmarks
+
+    make bench
+
+Check an implementation
+
+    make check
