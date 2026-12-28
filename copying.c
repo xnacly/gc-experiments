@@ -1,51 +1,49 @@
-#include <assert.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
-#define SPACE_MULTIPLIER 16
+#include "common/gc.h"
+#include "common/page.h"
 
 typedef struct {
-  uint8_t *start;
-  size_t len;
-  size_t cap;
-} Space;
-typedef struct {
-  Space from;
-  Space to;
+  Page from;
+  Page to;
 } C;
 
-void Space_init(Space *s) {
-  size_t page_size = sysconf(_SC_PAGESIZE);
-  *s = (Space){0};
-  s->cap = SPACE_MULTIPLIER * page_size;
-  s->start = (uint8_t *)mmap(NULL, s->cap, PROT_READ | PROT_WRITE,
-                             MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  assert(s->start != MAP_FAILED);
-}
-void Space_kill(Space *s) {
-  if (s->start == NULL)
-    return;
-  munmap(s->start, s->cap);
-  *s = (Space){0};
-}
-void C_init(C *c) {
-  Space_init(&c->from);
-  Space_init(&c->to);
-}
-uint8_t C_alloc(C *c, size_t size) { return NULL; }
-void C_collect(C *c) {}
-void C_kill(C *c) {
-  Space_kill(&c->from);
-  Space_kill(&c->to);
+static void C_init(void *ctx, size_t heap_size) {
+  C *c = ctx;
+  Page_init(&c->from, heap_size / 2);
+  Page_init(&c->to, heap_size / 2);
 }
 
-int main(void) {
-  C c = {0};
-  C_init(&c);
-
-  C_kill(&c);
+static bool C_alloc(void *ctx, Value **slot, Tag tag, size_t len) {
+  C *c = ctx;
+  Value *v = Page_alloc(&c->from, Value_size(tag, len));
+  if (v == NULL)
+    return false;
+  Value_init(v, tag, len);
+  *slot = v;
+  return true;
 }
+
+static void C_write(void *, Value **slot, Value *v) { *slot = v; }
+
+static void C_collect(void *ctx, Roots *roots) {
+  C *c = ctx;
+  for (size_t i = 0; i < roots->len; i++) {
+    Value **root = roots->slots[i];
+  }
+}
+
+static void C_die(void *ctx) {
+  C *c = ctx;
+  Page_kill(&c->from);
+  Page_kill(&c->to);
+}
+
+static C state;
+
+Gc copying = {
+    .ctx = &state,
+    .Init = C_init,
+    .Alloc = C_alloc,
+    .Write = C_write,
+    .Collect = C_collect,
+    .Die = C_die,
+};
