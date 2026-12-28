@@ -32,3 +32,4 @@ struct Value {
 };
 
 size_t Value_size(Tag tag, size_t len);
+void Value_init(Value *v, Tag tag, size_t len);
